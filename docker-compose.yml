@@ -37,7 +37,7 @@ services:
       retries: 20
 
   auth:
-    build: ./auth-service
+    build: ./backend/auth-service
     environment:
       <<: *jwt
       DATABASE_URL: postgres://chat:chat@postgres:5432/auth_db
@@ -49,7 +49,7 @@ services:
       replicas: 2
 
   chat:
-    build: ./chat-service
+    build: ./backend/chat-service
     environment:
       <<: *jwt
       MONGO_URL: mongodb://mongo:27017
