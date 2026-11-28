@@ -14,46 +14,17 @@ funcionando quando uma réplica cai.
 - Busca de pessoas cadastradas com sugestões enquanto se digita
 - Interface responsiva, inspirada no WhatsApp Web
 
-## Arquitetura
+## Visão geral
 
-```mermaid
-flowchart LR
-    B[Navegador<br/>Vue 3] -->|HTTP e WebSocket| G[Gateway Nginx<br/>:8080<br/>least_conn]
-    G -->|/auth/*| A1[auth-service<br/>réplica 1]
-    G -->|/auth/*| A2[auth-service<br/>réplica 2]
-    G -->|/chat/* e /ws| C1[chat-service<br/>réplica 1]
-    G -->|/chat/* e /ws| C2[chat-service<br/>réplica 2]
-    G -->|/chat/* e /ws| C3[chat-service<br/>réplica 3]
-    A1 & A2 --> PG[(PostgreSQL<br/>usuários)]
-    C1 & C2 & C3 --> MG[(MongoDB<br/>mensagens e grupos)]
-    C1 & C2 & C3 <-->|Pub/Sub| R[(Redis)]
-    C1 & C2 & C3 -.->|valida destinatário| A1
-```
+O sistema é formado por:
 
-| Componente | Função | Tecnologia |
-|---|---|---|
-| **gateway** | Serve o front-end, balanceia as requisições e faz proxy do WebSocket | Nginx |
-| **auth-service** (2 réplicas) | Cadastro, login (JWT), consulta e busca de usuários | Node 22, TypeScript, Fastify, PostgreSQL |
-| **chat-service** (3 réplicas) | Mensagens, grupos, histórico e WebSocket em tempo real | Node 22, TypeScript, Fastify, `ws`, MongoDB, Redis |
-| **frontend** | Interface do usuário | Vue 3, Vite, TypeScript |
+- **gateway** (Nginx): entrada única em `localhost:8080`. Serve a tela e distribui as requisições entre as réplicas.
+- **auth-service** (2 réplicas): cadastro e login.
+- **chat-service** (3 réplicas): mensagens, grupos e tempo real por WebSocket. As réplicas trocam eventos pelo Redis.
+- **frontend**: a tela, feita em Vue 3.
+- **Bancos:** PostgreSQL (usuários), MongoDB (mensagens e grupos) e Redis (comunicação entre as réplicas do chat).
 
-### Como as réplicas se mantêm sincronizadas
-As réplicas do chat **não guardam estado de conversa**: o login é um JWT que qualquer réplica valida e o
-histórico fica no MongoDB. Cada usuário conecta por WebSocket em uma réplica qualquer. Quando uma
-mensagem chega, a réplica a grava no MongoDB e a publica no canal `chat:events` do Redis, já com a
-lista de destinatários. **Todas** as réplicas recebem o evento e o entregam aos destinatários que estão
-conectados nela. Por isso uma pessoa conectada na réplica 1 conversa normalmente com outra na réplica 3.
-
-### Decisões de projeto
-- **Redis Pub/Sub** para distribuir eventos entre réplicas, em vez de afinidade de sessão: qualquer réplica atende qualquer usuário, e a queda de uma não exige migração de estado.
-- **`least_conn`** no balanceamento: conexões WebSocket são longas, então distribuir por número de conexões abertas equilibra melhor que rodízio.
-- **PostgreSQL para usuários** (dados relacionais, unicidade do e-mail) e **MongoDB para mensagens** (escrita e leitura rápidas por conversa), como o enunciado recomenda.
-- **O remetente vem sempre do token**, nunca do corpo da mensagem, para impedir que alguém se passe por outra pessoa.
-- **O chat valida o destinatário no auth-service** (HTTP), o que integra os dois serviços.
-- **Apagar vale para todos; sair vale só para quem saiu.** Em grupo, sair remove a pessoa da lista de participantes.
-- **Quem entra num grupo não vê o passado.** O servidor guarda o instante da entrada e filtra o histórico e a prévia a partir dele.
-- **Timeout de conexão de 2 s no Nginx**: com uma réplica fora do ar, ele desiste rápido e tenta a próxima (o padrão de 60 s deixava usuários esperando quase 19 s).
-
+Tecnologias: TypeScript (Node 22 e Fastify), Vue 3 com Vite e Docker Compose.
 ## Estrutura do repositório
 
 ```
@@ -73,44 +44,152 @@ conectados nela. Por isso uma pessoa conectada na réplica 1 conversa normalment
 
 ## Como executar
 
-**Requisitos:** Docker com Docker Compose. Para os testes: Node 22 ou superior.
+**Requisitos:** Docker com Docker Compose, e Node 22 ou superior (para os testes). A porta **8080** precisa estar livre.
+
+### 1. Subir os containers
+
+Na raiz do repositório (a primeira vez demora alguns minutos por causa do build):
 
 ```bash
-# 1. subir tudo (primeira vez demora alguns minutos por causa do build)
 docker compose up -d --build
-docker compose ps          # confira: 2 auth, 3 chat, gateway, postgres, mongo, redis
+docker compose ps
+```
 
-# 2. criar contas de demonstração (pessoa1@chat.com ... pessoa10@chat.com, senha 123)
+O `ps` deve listar 9 containers: 2 `auth`, 3 `chat`, `gateway`, `postgres`, `mongo` e `redis`.
+
+### 2. Criar contas de demonstração
+
+```bash
 cd tests
 npm install
 npm run seed
 ```
 
-Abra **http://localhost:8080**.
+O `seed` cria `pessoa1@chat.com` até `pessoa10@chat.com`, todas com a senha `123`. Também é possível
+se cadastrar pela própria tela.
 
-Para simular várias pessoas, use contextos separados (navegadores diferentes, ou janelas normal e
-anônima). Abas do mesmo navegador compartilham o login.
 
-Para ver em qual réplica você está, passe o mouse sobre o avatar do canto superior esquerdo.
+
+### 3. Usar o chat no navegador
+
+Com os containers no ar, abra **http://localhost:8080**. Quem serve a tela é o gateway (Nginx), então
+não é preciso rodar nada além do passo 1.
+
+**Entrar.** A primeira tela é o login. Use `pessoa1@chat.com` e a senha `123` (contas do passo 2) ou
+clique em **Cadastre-se**, no fim do formulário, para criar uma conta nova (e-mail, nome e senha com no
+mínimo 3 caracteres). Do mesmo jeito, **Entrar** volta para o login.
+
+**A tela do chat.** As conversas ficam na barra lateral à esquerda e a conversa aberta, à direita. No
+celular, aparece uma tela por vez, com uma seta para voltar.
+
+**Conversar com alguém.**
+1. No topo da barra lateral, clique no ícone de balão com "+" (**Nova conversa**).
+2. A lista mostra as pessoas cadastradas. Digite para filtrar por nome ou e-mail.
+3. Clique em uma pessoa: a conversa abre e você já pode escrever na caixa de baixo.
+
+**Criar um grupo.** No mesmo painel, clique em **Novo grupo**, escolha os participantes, dê um nome
+(opcional) e confirme no botão verde.
+
+**Menu de cada conversa.** Os três pontinhos, na lista ou no cabeçalho da conversa, oferecem:
+- **Adicionar pessoas** (só em grupos): quem entra não vê as mensagens anteriores;
+- **Sair**: a conversa some só para você (em grupo, você deixa de ser participante);
+- **Apagar**: remove a conversa e as mensagens para todos os participantes.
+
+**Simular várias pessoas.** Cada pessoa precisa de um navegador diferente, porque o login fica guardado
+no navegador e **abas do mesmo navegador compartilham a mesma conta**. Por exemplo:
+
+| Pessoa | Onde abrir |
+|---|---|
+| `pessoa1@chat.com` | Chrome (janela normal) |
+| `pessoa2@chat.com` | Edge (janela normal) |
+| `pessoa3@chat.com` | janela anônima do Chrome ou do Edge |
+
+Duas janelas anônimas do mesmo navegador também compartilham o login entre si.
+
+**Ver em qual réplica você está.** Passe o mouse sobre o avatar do canto superior esquerdo. Pessoas
+diferentes costumam cair em réplicas diferentes, e as mensagens chegam mesmo assim.
+
+**Alterar a tela (opcional).** Para editar o front-end e ver a mudança na hora, sem refazer o build, deixe
+os containers no ar e rode o servidor de desenvolvimento do Vite em outro terminal:
 
 ```bash
-docker compose logs -f chat        # acompanhar logs
-docker compose down                # parar (mantém os dados)
-docker compose down -v             # parar e apagar os bancos
+cd frontend
+npm install
+npm run dev
 ```
 
-> **Windows com WSL:** rode os comandos `docker` no terminal do WSL, ou prefixe com `wsl`.
-> O teste de queda de réplica chama `wsl docker ...`, então deve ser executado a partir do Windows.
+Abra **http://localhost:5173**. Essa versão encaminha as chamadas de login, mensagens e WebSocket para o
+gateway em `localhost:8080`, então o back-end precisa estar no ar. Sem ele, a tela de login abre, mas o
+login falha com "Não foi possível conectar ao servidor". Para que uma mudança de tela passe a valer na
+porta 8080, refaça a imagem do gateway: `docker compose up -d --build gateway`.
+### 4. Rodar os testes
 
-### Ajustar o número de réplicas
-O padrão é 3 réplicas do chat. O Nginx resolve os endereços das réplicas ao iniciar, por isso é
-preciso reiniciá-lo depois de escalar:
+Os testes unitários não precisam dos containers:
 
 ```bash
-docker compose up -d --scale chat=2 --no-recreate
+cd backend/auth-service
+npm install
+npm test
+
+cd ../chat-service
+npm install
+npm test
+```
+
+Os de integração, carga e queda precisam dos containers no ar (passo 1):
+
+```bash
+cd tests
+npm install
+npm run integration     # integração: front-end estático, auth -> chat, 1:1, grupos, entre réplicas
+npm run load            # carga: 100 usuários e 20 grupos (resultado em tests/results/)
+npm run failover        # queda de uma réplica do chat e de uma do auth
+```
+
+Esses testes criam contas temporárias. Para removê-las depois:
+
+```bash
+docker compose exec -T postgres psql -U chat -d auth_db -c "DELETE FROM users WHERE email LIKE '%@carga.test' OR email LIKE '%@teste.com';"
+```
+
+### 5. Derrubar uma réplica (simular falha)
+
+Com algumas pessoas conversando, descubra em qual réplica uma delas está passando o mouse sobre o avatar
+do canto superior esquerdo, e liste os containers:
+
+```bash
+docker compose ps chat
+```
+
+Derrube a réplica correspondente (o nome tem o formato `chat-distribuido-chat-N`):
+
+```bash
+docker stop chat-distribuido-chat-1
+```
+
+Só quem estava nessa réplica vê o aviso "Reconectando ao servidor...". A conexão volta sozinha, em
+poucos segundos, em outra réplica, e as mensagens enviadas durante a queda aparecem pelo histórico.
+
+### 6. Reconectar (religar a réplica)
+
+```bash
+docker start chat-distribuido-chat-1
 docker compose restart gateway
 ```
 
+O `restart` do gateway faz o Nginx voltar a usar a réplica religada.
+
+### 7. Parar
+
+```bash
+docker compose down        # mantém os dados
+docker compose down -v     # apaga também os bancos de dados
+```
+
+> **Windows com WSL:** se o Docker roda no WSL, execute os comandos `docker` no terminal do WSL ou
+> prefixe cada um com `wsl` (por exemplo, `wsl docker compose up -d --build`). O `npm run failover`
+> chama `wsl docker ...` internamente, então deve ser executado no PowerShell do Windows. As
+> `node_modules` instaladas no Windows não servem no WSL (e vice-versa): reinstale onde for rodar.
 ## API
 
 Todas as rotas passam pelo gateway (`http://localhost:8080`). As rotas protegidas exigem o cabeçalho
