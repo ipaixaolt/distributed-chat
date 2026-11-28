@@ -6,7 +6,8 @@
   "scripts": {
     "integration": "vitest run integration.test.ts",
     "load": "tsx load.ts",
-    "seed": "tsx seed.ts"
+    "seed": "tsx seed.ts",
+    "failover": "tsx failover.ts"
   },
   "dependencies": {
     "ws": "^8.18.0"
