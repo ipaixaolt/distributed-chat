@@ -17,6 +17,7 @@ import {
   leaveConversation,
   logout,
   nameOf,
+  notice,
   openConversation,
   searchUsers,
   sendMessage,
@@ -353,8 +354,11 @@ watch(
       <!-- conversas -->
       <template v-if="panel === 'list'">
         <header class="bar">
-          <Avatar :size="40" :title="connected ? `Conectado · ${instance}` : 'Sem conexão'" />
-          <strong class="me">{{ session?.name }}</strong>
+          <Avatar :size="40" />
+          <div class="account">
+            <strong>{{ session?.name }}</strong>
+            <small :class="connected ? 'ok' : 'bad'">{{ connected ? `Conectado · réplica ${instance}` : "Reconectando..." }}</small>
+          </div>
           <button class="icon" title="Nova conversa" @click="enter('new')">
             <svg viewBox="0 0 24 24"><path d="M19 2H5a2 2 0 0 0-2 2v18l4-4h12a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2zm-2 9h-4v4h-2v-4H7V9h4V5h2v4h4v2z" /></svg>
           </button>
@@ -483,6 +487,7 @@ watch(
 
     <section class="main">
       <div v-if="!connected" class="offline">Reconectando ao servidor...</div>
+      <div v-else-if="notice" class="restored">{{ notice }}</div>
 
       <div v-if="!active" class="empty">
         <h2>Chat Distribuído</h2>
@@ -620,6 +625,12 @@ watch(
 /* ---------- conversa ---------- */
 .main { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--chat-bg); }
 .offline { position: absolute; top: 0; left: 0; right: 0; z-index: 2; padding: 6px; text-align: center; font-size: 13px; background: var(--warn-bg); color: var(--warn-fg); }
+.restored { position: absolute; top: 0; left: 0; right: 0; z-index: 2; padding: 6px; text-align: center; font-size: 13px; background: var(--accent); color: #fff; }
+.account { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.account strong { font-weight: 400; font-size: 16px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.account small { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.account small.ok { color: var(--accent-dark); }
+.account small.bad { color: var(--danger); }
 .empty { flex: 1; display: grid; place-content: center; text-align: center; padding: 24px; background: var(--header); border-bottom: 6px solid var(--accent); }
 .empty h2 { margin: 0 0 12px; font-size: 32px; font-weight: 300; color: var(--text); }
 .empty p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--secondary); }

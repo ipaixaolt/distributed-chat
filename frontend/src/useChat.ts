@@ -53,6 +53,8 @@ export const connected = ref(false);
 export const instance = ref("");
 export const activeKey = ref("");
 export const errorMsg = ref("");
+export const notice = ref(""); // aviso temporário, ex.: "Conexão restabelecida"
+let wasDown = false;
 
 const conversations = reactive(new Map<string, Conversation>());
 const names = reactive(new Map<string, string>()); // e-mail -> nome de exibição
@@ -278,6 +280,11 @@ function connect() {
     if (data.type === "ready") {
       connected.value = true;
       instance.value = data.instance;
+      if (wasDown) {
+        wasDown = false;
+        notice.value = `Conexão restabelecida (réplica ${data.instance})`;
+        setTimeout(() => (notice.value = ""), 6000);
+      }
       void loadConversations().catch(() => {}); // recupera o que passou durante uma queda
       for (const c of conversations.values()) if (c.loaded) void reloadHistory(c);
     } else if (data.type === "message") {
@@ -297,6 +304,7 @@ function connect() {
     connected.value = false;
     ws = null;
     if (closing) return;
+    wasDown = true;
     if (ev.code === 4401) return logout();
     reconnectTimer = setTimeout(connect, Math.min(1000 * 2 ** retry++, 8000));
   };

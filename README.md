@@ -106,7 +106,7 @@ no navegador e **abas do mesmo navegador compartilham a mesma conta**. Por exemp
 
 Duas janelas anônimas do mesmo navegador também compartilham o login entre si.
 
-**Ver em qual réplica você está.** Passe o mouse sobre o avatar do canto superior esquerdo. Pessoas
+**Ver em qual réplica você está.** Veja o texto "Conectado · réplica ..." logo abaixo do seu nome, no canto superior esquerdo. Pessoas
 diferentes costumam cair em réplicas diferentes, e as mensagens chegam mesmo assim.
 
 **Alterar a tela (opcional).** Para editar o front-end e ver a mudança na hora, sem refazer o build, deixe
@@ -154,30 +154,35 @@ docker compose exec -T postgres psql -U chat -d auth_db -c "DELETE FROM users WH
 
 ### 5. Derrubar uma réplica (simular falha)
 
-Com algumas pessoas conversando, descubra em qual réplica uma delas está passando o mouse sobre o avatar
-do canto superior esquerdo, e liste os containers:
+Com algumas pessoas conversando, veja em cada navegador, logo abaixo do nome (canto superior esquerdo),
+o texto "Conectado · réplica 0b2311462a37". Esse número é o ID do container. Descubra qual container
+corresponde ao ID da pessoa que você quer derrubar:
 
 ```bash
-docker compose ps chat
+docker ps --format "table {{.ID}}\t{{.Names}}"
 ```
 
-Derrube a réplica correspondente (o nome tem o formato `chat-distribuido-chat-N`):
+Derrube esse container (o nome tem o formato `chat-distribuido-chat-N`):
 
 ```bash
 docker stop chat-distribuido-chat-1
 ```
 
-Só quem estava nessa réplica vê o aviso "Reconectando ao servidor...". A conexão volta sozinha, em
-poucos segundos, em outra réplica, e as mensagens enviadas durante a queda aparecem pelo histórico.
+No navegador de quem estava nessa réplica, o texto sob o nome fica vermelho ("Reconectando...") e aparece
+a faixa amarela "Reconectando ao servidor...". Em cerca de 1 a 3 segundos a conexão volta sozinha, em outra
+réplica: surge a faixa verde "Conexão restabelecida" e o ID sob o nome muda. As mensagens enviadas durante
+a queda aparecem pelo histórico. Quem estava em outras réplicas não percebe nada.
 
 ### 6. Reconectar (religar a réplica)
 
 ```bash
 docker start chat-distribuido-chat-1
-docker compose restart gateway
 ```
 
-O `restart` do gateway faz o Nginx voltar a usar a réplica religada.
+Em geral isso basta: a réplica volta a receber novas conexões. Se ela religar e continuar sem receber
+ninguém, reinicie o gateway para o Nginx reaprender os endereços (`docker compose restart gateway`).
+Atenção: reiniciar o gateway derruba por um instante a conexão de todos os navegadores, que reconectam
+sozinhos.
 
 ### 7. Parar
 
