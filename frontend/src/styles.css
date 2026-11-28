@@ -1,0 +1,74 @@
+/* Tema claro: inspirado no WhatsApp Web */
+:root {
+  color-scheme: light;
+
+  /* Estrutura */
+  --panel: #ffffff;
+  --header: #f0f2f5;
+  --hover: #f5f6f6;
+  --selected: #f0f2f5;
+  --line: #e9edef;
+
+  /* Área de conversa */
+  --chat-bg: #efeae2;
+  --doodle: rgba(17, 27, 33, 0.06);
+
+  /* Mensagens */
+  --in: #ffffff;
+  --out: #d9fdd3;
+
+  /* Campo de entrada */
+  --input: #ffffff;
+  --sep-bg: #ffffff;
+
+  /* Textos */
+  --text: #111b21;
+  --secondary: #667781;
+
+  /* Identidade visual */
+  --accent: #00a884;
+  --accent-dark: #008069;
+  --unread: #25d366;
+
+  /* Estados */
+  --danger: #ea0038;
+  --warn-bg: #fff4ce;
+  --warn-fg: #54656f;
+
+  /* Avatar */
+  --avatar-bg: #dfe5e7;
+  --avatar-fg: #ffffff;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html, body, #app {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: "Segoe UI", Helvetica Neue, Helvetica, Arial, sans-serif;
+  font-size: 15px;
+  background: var(--panel);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+}
+
+input, button {
+  font: inherit;
+}
+
+button {
+  color: inherit;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(17, 27, 33, 0.2);
+}

@@ -1,0 +1,20 @@
+# Sistema Operacional e Editores
+.DS_Store
+.vscode/
+.idea/
+.claude/
+.claude
+
+# Arquivos de referência (enunciado)
+*.pdf
+SD_TP_Final_2026.md
+
+# Dependências e artefatos de build
+node_modules/
+dist/
+
+# Resultados gerados pelos testes de carga
+tests/results/
+
+# Variáveis de ambiente locais
+.env
