@@ -178,6 +178,20 @@ export async function openConversation(key: string) {
   }
 }
 
+/** Após uma queda de conexão, busca o que foi perdido e mescla com o que já está na tela. */
+async function reloadHistory(c: Conversation) {
+  try {
+    const data = await api<{ messages: Message[] }>(`/chat/history?kind=${c.kind}&id=${encodeURIComponent(c.id)}`);
+    const byId = new Map(c.messages.map((m) => [m.id, m]));
+    for (const m of data.messages) byId.set(m.id, m);
+    c.messages = [...byId.values()].sort((a, b) => a.timestamp.localeCompare(b.timestamp));
+    c.last = c.messages.at(-1) ?? c.last;
+    c.messages.forEach((m) => void fetchName(m.sender));
+  } catch {
+    /* tenta de novo na próxima reconexão */
+  }
+}
+
 export function closeConversation() {
   activeKey.value = "";
 }
@@ -265,6 +279,7 @@ function connect() {
       connected.value = true;
       instance.value = data.instance;
       void loadConversations().catch(() => {}); // recupera o que passou durante uma queda
+      for (const c of conversations.values()) if (c.loaded) void reloadHistory(c);
     } else if (data.type === "message") {
       addMessage(data.message as Message);
     } else if (data.type === "group") {
