@@ -21,3 +21,11 @@ const app = buildApp(service, instance);
 
 await app.listen({ port, host: "0.0.0.0" });
 console.log(`auth-service [${instance}] ouvindo na porta ${port}`);
+
+// Encerramento limpo (sem isso o `docker stop` espera 10 s, pois o PID 1 ignora o SIGTERM).
+for (const sig of ["SIGTERM", "SIGINT"] as const) {
+  process.on(sig, () => {
+    setTimeout(() => process.exit(0), 3000).unref();
+    app.close().finally(() => process.exit(0));
+  });
+}

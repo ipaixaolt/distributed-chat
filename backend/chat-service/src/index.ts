@@ -27,3 +27,13 @@ const app = await buildApp({ core, hub, secret, instance });
 
 await app.listen({ port, host: "0.0.0.0" });
 console.log(`chat-service [${instance}] ouvindo na porta ${port}`);
+
+// Encerramento limpo: fecha as conexões WebSocket na hora, para os clientes reconectarem em outra réplica.
+// Sem isso o processo (PID 1 no container) ignora o SIGTERM e o `docker stop` espera 10 s antes de matá-lo.
+for (const sig of ["SIGTERM", "SIGINT"] as const) {
+  process.on(sig, () => {
+    console.log(`chat-service [${instance}] recebeu ${sig}, encerrando`);
+    setTimeout(() => process.exit(0), 3000).unref();
+    app.close().finally(() => process.exit(0));
+  });
+}
