@@ -550,7 +550,7 @@ watch(
 </template>
 
 <style scoped>
-.shell { height: 100%; display: grid; grid-template-columns: minmax(300px, 30%) 1fr; max-width: 1600px; margin: 0 auto; background: var(--panel); }
+.shell { width: 100%; height: 100%; display: grid; grid-template-columns: clamp(320px, 33%, 640px) 1fr; background: var(--panel); }
 
 /* ---------- barra lateral ---------- */
 .side { position: relative; display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); background: var(--panel); }
